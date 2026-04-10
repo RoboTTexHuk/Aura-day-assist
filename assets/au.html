@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+        window.FontAwesomeConfig = {
+          autoReplaceSvg: 'nest'
+        };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AURA Daily Activity Assistant</title>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <!-- Font Awesome CSS -->
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        },
+                        surface: {
+                            light: '#f8fafc',
+                            dark: '#0f172a',
+                            card: '#ffffff',
+                            cardDark: '#1e293b'
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+                        'card': '0 8px 30px rgba(0,0,0,0.04)',
+                        'floating': '0 20px 40px -10px rgba(59, 130, 246, 0.15)',
+                    },
+                    borderRadius: {
+                        '4xl': '2rem',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Shell for centering on phones, full width on iPad / desktop */
+        .mobile-shell {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            background: radial-gradient(circle at top, #e0edff 0, #f8fafc 40%, #f8fafc 100%);
+        }
+
+        .dark .mobile-shell {
+            background: radial-gradient(circle at top, #020617 0, #020617 40%, #020617 100%);
+        }
+
+        .mobile-container {
+            width: 100%;
+            max-width: 430px; /* phones */
+            min-height: 100vh;
+            margin: 0 auto;
+            background: #f8fafc;
+            position: relative;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 88px; /* bottom nav space */
+        }
+
+        .dark .mobile-container {
+            background: #0f172a;
+        }
+
+        /* iPad / tablet: full width */
+        @media (min-width: 768px) {
+            .mobile-shell {
+                justify-content: stretch;
+            }
+            .mobile-container {
+                max-width: 100%;
+            }
+        }
+
+        .tab-content {
+            display: none;
+            flex: 1;
+            padding-bottom: 16px;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .dark .glass-nav {
+            background: rgba(15, 23, 42, 0.92);
+            border-top: 1px solid rgba(148,163,184,0.2);
+        }
+
+        .input-shadow {
+            box-shadow: 0 2px 10px rgba(0,0,0,0.02) inset,
+                        0 4px 15px rgba(0,0,0,0.03);
+        }
+
+        /* Bottom navigation pinned to viewport bottom, width matches main container */
+        .bottom-nav-shell {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 0;
+            width: 100%;
+            max-width: 430px;
+            z-index: 50;
+        }
+
+        @media (min-width: 768px) {
+            .bottom-nav-shell {
+                max-width: 100%; /* on iPad: full width bottom bar */
+            }
+        }
+
+        @supports (padding-bottom: env(safe-area-inset-bottom)) {
+            .bottom-nav-shell-inner {
+                padding-bottom: calc(16px + env(safe-area-inset-bottom));
+            }
+        }
+
+        .toggle-knob {
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+    </style>
+</head>
+<body class="text-slate-800 dark:text-slate-200 transition-colors duration-300">
+
+<div class="mobile-shell">
+    <div class="mobile-container">
+
+        <!-- Global Header -->
+        <header id="global-header"
+                class="px-6 pt-12 pb-4 flex justify-between items-center bg-white dark:bg-slate-900 sticky top-0 z-40 rounded-b-[32px] shadow-sm">
+            <div class="flex items-center gap-3">
+                <div id="profile-avatar"
+                     class="w-10 h-10 rounded-full bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold text-lg">
+                    A
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight">AURA</h1>
+                    <p class="text-xs text-slate-500 font-medium" id="header-subtitle">Daily Assistant</p>
+                </div>
+            </div>
+            <button id="header-mood"
+                    class="w-10 h-10 rounded-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-xl shadow-inner border border-slate-100 dark:border-slate-700">
+                😎
+            </button>
+        </header>
+
+        <!-- TAB 1: ACTIVITIES (Generator) -->
+        <main id="tab-activities" class="tab-content active px-6 pt-6">
+            <div class="mb-8">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-2xl font-bold">Plan your day</h2>
+                    <select id="day-type-select"
+                            class="text-xs px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium text-slate-600 dark:text-slate-300">
+                        <option value="auto">Auto</option>
+                        <option value="weekday">Weekday</option>
+                        <option value="weekend">Weekend</option>
+                        <option value="holiday">Holiday</option>
+                    </select>
+                </div>
+                <p class="text-slate-500 text-sm mb-4">
+                    Tell AURA about your day, and I’ll suggest 1–3 small activities.
+                </p>
+
+                <div class="bg-white dark:bg-surface-cardDark rounded-[24px] p-2 shadow-card border border-slate-100 dark:border-slate-800 relative">
+                    <textarea
+                            id="event-input"
+                            class="w-full bg-transparent border-none outline-none resize-none p-4 text-sm min-h-[100px] placeholder:text-slate-400"
+                            placeholder="e.g. Busy office day, feeling a bit stressed..."></textarea>
+
+                    <div class="flex items-center justify-between px-4 pb-2 pt-2 border-t border-slate-50 dark:border-slate-800/50 mt-2">
+                        <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                            <span id="today-label"></span>
+                        </div>
+                        <button id="generate-btn"
+                                class="bg-brand-500 hover:bg-brand-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-floating transition-all transform hover:scale-105 flex items-center gap-2 disabled:opacity-60 disabled:hover:scale-100 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Generate</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generated Activities Feed -->
+            <div class="space-y-4 mb-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-semibold text-lg">Suggested for today</h3>
+                    <span id="day-type-chip"
+                          class="text-xs font-medium text-brand-500 bg-brand-50 px-3 py-1 rounded-full hidden">
+                    </span>
+                </div>
+
+                <div id="activities-list" class="space-y-4">
+                    <!-- Generated cards will be injected here -->
+                </div>
+
+                <p id="no-activities-hint"
+                   class="text-xs text-slate-400 mt-4">
+                    No activities yet. Describe your day above and tap <span class="font-semibold">Generate</span>.
+                </p>
+            </div>
+        </main>
+
+        <!-- TAB 2: REVIEW (rating & comments) -->
+        <main id="tab-review" class="tab-content px-6 pt-6">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold mb-2">Daily Review</h2>
+                <p class="text-slate-500 text-sm">
+                    Quickly rate today’s activities and add a short note if you like.
+                </p>
+            </div>
+
+            <div id="review-list" class="space-y-5">
+                <!-- Review cards rendered from today's activities -->
+            </div>
+
+            <button id="save-review-btn"
+                    class="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 py-4 rounded-xl font-semibold mt-4 shadow-lg disabled:opacity-60 disabled:cursor-not-allowed">
+                Save Today's Review
+            </button>
+
+            <p id="review-status"
+               class="text-[11px] text-slate-400 text-center mt-2"></p>
+        </main>
+
+        <!-- TAB 3: ANALYTICS -->
+        <main id="tab-analytics" class="tab-content px-6 pt-6">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold mb-2">Insights</h2>
+                <p class="text-slate-500 text-sm">
+                    Your patterns over recent days based on activities and ratings.
+                </p>
+            </div>
+
+            <!-- Daily Summary Banner -->
+            <div id="today-summary-card"
+                 class="bg-gradient-to-br from-brand-500 to-brand-600 rounded-[24px] p-6 text-white mb-6 shadow-floating relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
+                <h3 class="text-sm font-medium opacity-90 mb-1">Today's Result</h3>
+                <div id="today-summary-text" class="text-2xl font-bold mb-2">
+                    No data yet
+                </div>
+                <p id="today-summary-subtext" class="text-sm opacity-80">
+                    Generate and review activities to see your daily result.
+                </p>
+            </div>
+
+            <!-- Chart Container -->
+            <div class="bg-white dark:bg-surface-cardDark rounded-[24px] p-5 shadow-card border border-slate-100 dark:border-slate-800 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-semibold">Positive vs Negative (last 7 days)</h3>
+                    <select id="analytics-range"
+                            class="bg-slate-50 dark:bg-slate-800 text-xs px-3 py-1.5 rounded-lg outline-none border-none font-medium">
+                        <option value="7">Last 7 days</option>
+                        <option value="14">Last 14 days</option>
+                    </select>
+                </div>
+                <div id="mood-chart" class="h-[200px] w-full"></div>
+            </div>
+
+            <!-- Stats + lists -->
+            <div class="space-y-4 mb-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white dark:bg-surface-cardDark rounded-[20px] p-4 shadow-soft border border-slate-50 dark:border-slate-800">
+                        <div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mb-2">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                        </div>
+                        <div id="total-positive-days" class="text-2xl font-bold mb-1">0</div>
+                        <div class="text-xs text-slate-500">Positive Days</div>
+                    </div>
+                    <div class="bg-white dark:bg-surface-cardDark rounded-[20px] p-4 shadow-soft border border-slate-50 dark:border-slate-800">
+                        <div class="w-8 h-8 rounded-full bg-brand-50 text-brand-500 flex items-center justify-center mb-2">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <div id="total-activities-done" class="text-2xl font-bold mb-1">0</div>
+                        <div class="text-xs text-slate-500">Activities Done</div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-surface-cardDark rounded-[20px] p-4 shadow-soft border border-slate-50 dark:border-slate-800">
+                    <h4 class="text-sm font-semibold mb-2">Best Days</h4>
+                    <ul id="best-days-list" class="text-xs text-slate-500 space-y-1">
+                        <!-- Filled from analytics -->
+                    </ul>
+                </div>
+
+                <div class="bg-white dark:bg-surface-cardDark rounded-[20px] p-4 shadow-soft border border-slate-50 dark:border-slate-800">
+                    <h4 class="text-sm font-semibold mb-2">Hard Days</h4>
+                    <ul id="hard-days-list" class="text-xs text-slate-500 space-y-1">
+                        <!-- Filled from analytics -->
+                    </ul>
+                </div>
+            </div>
+        </main>
+
+        <!-- TAB 4: PROFILE -->
+        <main id="tab-profile" class="tab-content px-6 pt-6">
+            <div class="mb-8 text-center">
+                <div class="w-24 h-24 mx-auto bg-brand-100 dark:bg-brand-900/40 rounded-[32px] flex items-center justify-center text-4xl mb-4 relative shadow-inner">
+                    <span id="profile-emoji-display">😎</span>
+                    <button id="profile-edit-emoji"
+                            class="absolute -bottom-2 -right-2 w-8 h-8 bg-white dark:bg-slate-900 rounded-full shadow-md flex items-center justify-center text-slate-600 dark:text-slate-300 text-sm border border-slate-100 dark:border-slate-700">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                </div>
+                <input id="profile-name-input"
+                       class="text-xl font-bold text-center bg-transparent border-none outline-none"
+                       placeholder="Your name"
+                />
+                <p class="text-slate-500 text-sm" id="membership-label">Free Member</p>
+            </div>
+
+            <div class="space-y-6 mb-6">
+                <!-- Mood Selector -->
+                <div class="bg-white dark:bg-surface-cardDark rounded-[24px] p-5 shadow-card border border-slate-100 dark:border-slate-800">
+                    <h3 class="text-sm font-semibold mb-4 text-slate-700 dark:text-slate-300">
+                        Today's Emotion
+                    </h3>
+                    <div id="emoji-selector" class="flex justify-between">
+                        <!-- emoji buttons injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Avatar Selector -->
+                <div class="bg-white dark:bg-surface-cardDark rounded-[24px] p-5 shadow-card border border-slate-100 dark:border-slate-800">
+                    <h3 class="text-sm font-semibold mb-4 text-slate-700 dark:text-slate-300">
+                        Profile Icon
+                    </h3>
+                    <div id="avatar-selector" class="flex flex-wrap gap-3 justify-start">
+                        <!-- avatar options injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Settings List -->
+                <div class="bg-white dark:bg-surface-cardDark rounded-[24px] overflow-hidden shadow-card border border-slate-100 dark:border-slate-800">
+
+                    <div id="dark-mode-row"
+                         class="p-4 flex items-center justify-between border-b border-slate-50 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400">
+                                <i class="fa-solid fa-moon"></i>
+                            </div>
+                            <span class="font-medium text-sm">Dark Mode</span>
+                        </div>
+                        <div class="w-10 h-6 bg-slate-200 dark:bg-slate-700 rounded-full relative flex items-center">
+                            <div id="dark-mode-knob"
+                                 class="w-5 h-5 bg-white rounded-full absolute top-0.5 left-0.5 shadow-sm toggle-knob"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+
+        <!-- Spacer under content -->
+        <div class="h-[88px]"></div>
+    </div>
+</div>
+
+<!-- Bottom Navigation pinned to screen bottom -->
+<div class="bottom-nav-shell">
+    <nav class="glass-nav bottom-nav-shell-inner mx-auto px-6 py-3 rounded-t-[32px]">
+        <div class="flex justify-between items-center max-w-[300px] mx-auto">
+            <button onclick="switchTab('activities')"
+                    class="nav-btn active flex flex-col items-center gap-1 text-brand-600 transition-colors"
+                    data-target="activities">
+                <div class="w-12 h-8 rounded-full bg-brand-100 dark:bg-brand-900/40 flex items-center justify-center nav-icon-bg transition-all">
+                    <i class="fa-solid fa-layer-group text-lg"></i>
+                </div>
+                <span class="text-[10px] font-semibold">Plan</span>
+            </button>
+
+            <button onclick="switchTab('review')"
+                    class="nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                    data-target="review">
+                <div class="w-12 h-8 rounded-full bg-transparent flex items-center justify-center nav-icon-bg transition-all">
+                    <i class="fa-solid fa-check-double text-lg"></i>
+                </div>
+                <span class="text-[10px] font-medium">Review</span>
+            </button>
+
+            <button onclick="switchTab('analytics')"
+                    class="nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                    data-target="analytics">
+                <div class="w-12 h-8 rounded-full bg-transparent flex items-center justify-center nav-icon-bg transition-all">
+                    <i class="fa-solid fa-chart-simple text-lg"></i>
+                </div>
+                <span class="text-[10px] font-medium">Stats</span>
+            </button>
+
+            <button onclick="switchTab('profile')"
+                    class="nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                    data-target="profile">
+                <div class="w-12 h-8 rounded-full bg-transparent flex items-center justify-center nav-icon-bg transition-all">
+                    <i class="fa-solid fa-user text-lg"></i>
+                </div>
+                <span class="text-[10px] font-medium">Profile</span>
+            </button>
+        </div>
+    </nav>
+</div>
+
+<script>
+    const STORAGE_KEY = 'aura_daily_state_v2_randomized';
+
+    const DEFAULT_EMOJIS = ['😎', '😀', '😐', '😴', '😢', '😡'];
+    const DEFAULT_AVATARS = [
+        { id: 'letter-a', label: 'A Bubble', content: 'A' },
+        { id: 'spark', label: 'Spark', content: '✨' },
+        { id: 'sun', label: 'Sun', content: '☀️' },
+        { id: 'moon', label: 'Moon', content: '🌙' },
+        { id: 'leaf', label: 'Leaf', content: '🍃' },
+        { id: 'star', label: 'Star', content: '⭐️' }
+    ];
+
+    let auraState = {
+        profile: {
+            name: '',
+            emoji: '😎',
+            avatarId: 'letter-a'
+        },
+        theme: 'auto',
+        days: {}
+    };
+
+    function todayKey() {
+        const d = new Date();
+        return d.toISOString().slice(0, 10);
+    }
+
+    function formatShortDate(key) {
+        const d = new Date(key + 'T00:00:00');
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                auraState = Object.assign(auraState, parsed);
+            }
+        } catch (e) {
+            console.warn('Failed to load aura state', e);
+        }
+    }
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(auraState));
+        } catch (e) {
+            console.warn('Failed to save aura state', e);
+        }
+    }
+
+    /* ---------- DAY & TONE DETECTION ---------- */
+
+    function detectDayTypeFromText(text) {
+        const t = text.toLowerCase();
+        if (t.includes('holiday') || t.includes('vacation') || t.includes('christmas') || t.includes('easter')) {
+            return 'holiday';
+        }
+        if (t.includes('saturday') || t.includes('sunday') || t.includes('weekend')) {
+            return 'weekend';
+        }
+        const d = new Date();
+        const weekday = d.getDay();
+        if (weekday === 0 || weekday === 6) return 'weekend';
+        return 'weekday';
+    }
+
+    function detectTone(text) {
+        const t = text.toLowerCase();
+        if (t.match(/stress|stressed|anxious|deadline|busy|hectic|overwhelmed|exam|test/)) {
+            return 'stressful';
+        }
+        if (t.match(/tired|exhausted|low energy|drained|little sleep/)) {
+            return 'low_energy';
+        }
+        if (t.match(/free|relaxed|chill|calm|lazy/)) {
+            return 'relaxed';
+        }
+        if (t.match(/friends|family|party|social|meetup|dinner|date/)) {
+            return 'social';
+        }
+        return 'neutral';
+    }
+
+    function detectEnergy(text) {
+        const t = text.toLowerCase();
+        if (t.match(/5 ?min|10 ?min|little time|no time|tired|low energy|exhausted|quick/)) {
+            return 'low';
+        }
+        if (t.match(/have time|free day|day off|lots of time|plenty of time/)) {
+            return 'high';
+        }
+        return 'medium';
+    }
+
+    /* ---------- RANDOM ACTIVITIES POOL ---------- */
+    /* Большой пул вариантов, чтобы при каждом клике были разные идеи */
+
+    const ACTIVITIES_POOL = {
+        weekday: {
+            stressful: [
+                {
+                    title: 'Micro break reset',
+                    description: 'Take a 5–10 minute break away from screens. Breathe slowly and do a gentle stretch.'
+                },
+                {
+                    title: 'Box breathing',
+                    description: 'Do 5 rounds of box breathing: inhale 4 sec, hold 4, exhale 4, hold 4.'
+                },
+                {
+                    title: 'Tension release',
+                    description: 'Tense all muscles for 5 seconds, then fully relax. Repeat 3 times.'
+                },
+                {
+                    title: 'Mini walk outside',
+                    description: 'Walk outside the building or around the block for 7–10 minutes with no phone.'
+                },
+                {
+                    title: 'Mind dump',
+                    description: 'Write down everything you worry about in a list, then mark what can wait.'
+                },
+                {
+                    title: 'One thing only',
+                    description: 'Pick the one smallest task and work on it with full focus for 15 minutes.'
+                }
+            ],
+            low_energy: [
+                {
+                    title: 'Tiny win check-in',
+                    description: 'Choose one very small task (reply to one message, tidy a corner of your desk) and complete it fully.'
+                },
+                {
+                    title: 'Gentle walk',
+                    description: 'Walk around your home or office for 5–10 minutes to wake up your body.'
+                },
+                {
+                    title: 'Hydration pause',
+                    description: 'Drink a full glass of water slowly, focusing on breathing and posture.'
+                },
+                {
+                    title: 'Desk stretch',
+                    description: 'Stretch neck, shoulders and wrists for 3–5 minutes in place.'
+                },
+                {
+                    title: 'Micro power nap',
+                    description: 'Close your eyes and rest for 7–12 minutes without checking your phone.'
+                }
+            ],
+            relaxed: [
+                {
+                    title: 'Intentional start',
+                    description: 'Write down 3 priorities for today and one thing you’re grateful for.'
+                },
+                {
+                    title: 'Mindful coffee/tea',
+                    description: 'Have a drink without multitasking. Focus only on taste and warmth for a few minutes.'
+                },
+                {
+                    title: 'Inbox sprint',
+                    description: 'Set a 10-minute timer and reply to as many messages/emails as you can calmly.'
+                },
+                {
+                    title: 'Focus playlist',
+                    description: 'Create or start a playlist that helps you focus for the next hour.'
+                }
+            ],
+            social: [
+                {
+                    title: 'Quick check-in',
+                    description: 'Send a 30-second voice note to a coworker or friend, just to say hi.'
+                },
+                {
+                    title: 'Shared coffee',
+                    description: 'Invite a colleague or friend for a 10-minute coffee or tea break.'
+                },
+                {
+                    title: 'Gratitude ping',
+                    description: 'Message someone a short “thank you” for something they did recently.'
+                }
+            ],
+            neutral: [
+                {
+                    title: '3-task focus',
+                    description: 'Write down 3 most important tasks and circle the first one to do now.'
+                },
+                {
+                    title: 'Clarity note',
+                    description: 'Write 5 lines about what a “good day” would look like today.'
+                },
+                {
+                    title: 'Workspace reset',
+                    description: 'Clear your workspace for 5 minutes: throw away trash and put 3 items back.'
+                },
+                {
+                    title: 'Stretch & breathe',
+                    description: 'Stand up, stretch your arms overhead and take 10 slow breaths.'
+                }
+            ]
+        },
+        weekend: {
+            relaxed: [
+                {
+                    title: 'Slow morning ritual',
+                    description: 'Take 15 minutes to enjoy a book, podcast, or music with no phone notifications.'
+                },
+                {
+                    title: 'Fresh air moment',
+                    description: 'Spend at least 10 minutes outside, even if it’s just on a balcony or by an open window.'
+                },
+                {
+                    title: 'Comfort drink',
+                    description: 'Make your favorite warm drink and sip it slowly while doing nothing else.'
+                },
+                {
+                    title: 'No-screen pocket',
+                    description: 'Put your phone away for 20 minutes and focus only on what is around you.'
+                }
+            ],
+            social: [
+                {
+                    title: 'Tiny connection',
+                    description: 'Send a voice note or short message to a friend or relative you haven’t talked to in a while.'
+                },
+                {
+                    title: 'Mini shared activity',
+                    description: 'Play a quick game, cook a snack, or watch a short video together with someone close.'
+                },
+                {
+                    title: 'Walk & talk',
+                    description: 'Invite someone for a 15–20 minute walk and talk about anything but work.'
+                },
+                {
+                    title: 'Photo memory',
+                    description: 'Take a fun or cozy photo together to remember today.'
+                }
+            ],
+            low_energy: [
+                {
+                    title: 'Soft stretch',
+                    description: 'Do a 5-minute gentle stretch before bed or after waking up.'
+                },
+                {
+                    title: 'Light tidy-up',
+                    description: 'Pick one small area (nightstand, shelf) and tidy it for 5–10 minutes.'
+                },
+                {
+                    title: 'Quiet corner',
+                    description: 'Sit in a quiet spot for 10 minutes, just noticing sounds around you.'
+                }
+            ],
+            neutral: [
+                {
+                    title: 'Reset corner',
+                    description: 'Pick one physical spot (desk, shelf, table) and tidy it for 10–15 minutes.'
+                },
+                {
+                    title: 'Movement snack',
+                    description: 'Do a small movement routine: 10 squats, 10 stretches, or a 5-minute dance.'
+                },
+                {
+                    title: 'Plan tiny joy',
+                    description: 'Decide one small nice thing you’ll do later today (dessert, bath, walk).'
+                }
+            ]
+        },
+        holiday: {
+            social: [
+                {
+                    title: 'Shared photo moment',
+                    description: 'Take one photo that captures today’s vibe and share it with people who matter to you.'
+                },
+                {
+                    title: 'Mini gratitude round',
+                    description: 'Ask everyone around to name one small thing they enjoyed today.'
+                },
+                {
+                    title: 'Group stretch / walk',
+                    description: 'Suggest a 10-minute walk or stretch together after food or sitting.'
+                }
+            ],
+            relaxed: [
+                {
+                    title: 'Memory capture',
+                    description: 'Write 3 short sentences about today that future you would love to read.'
+                },
+                {
+                    title: 'Recharge pocket',
+                    description: 'Take 15 minutes alone to breathe, stretch, or just sit quietly away from the noise.'
+                },
+                {
+                    title: 'Senses check',
+                    description: 'Notice 5 things you can see, 4 you can touch, 3 you can hear, 2 you can smell, 1 you can taste.'
+                }
+            ],
+            neutral: [
+                {
+                    title: 'Highlight of the day',
+                    description: 'Write down one highlight of today and why it mattered to you.'
+                },
+                {
+                    title: 'Kind gesture',
+                    description: 'Do one small kind thing for someone around you without telling them.'
+                }
+            ]
+        },
+        fallback: [
+            {
+                title: 'Breathing reset',
+                description: 'Close your eyes and take 10 slow breaths. Inhale for 4 counts, exhale for 6 counts.'
+            },
+            {
+                title: 'Mini stretch',
+                description: 'Roll your shoulders, stretch your neck and fingers for 3–5 minutes.'
+            },
+            {
+                title: 'One kind message',
+                description: 'Send a short supportive message to someone who might need it today.'
+            }
+        ]
+    };
+
+    /* ---------- RANDOM HELPERS ---------- */
+
+    function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    }
+
+    function pickRandomMany(arr, n) {
+        if (!arr || arr.length === 0) return [];
+        const shuffled = shuffleArray(arr);
+        return shuffled.slice(0, Math.min(n, shuffled.length));
+    }
+
+    /* ---------- MAIN GENERATOR: NEW RANDOM ACTIVITIES EVERY CLICK ---------- */
+
+    function generateActivitiesFor(eventText, explicitDayType) {
+        const dayType = explicitDayType === 'auto'
+            ? detectDayTypeFromText(eventText)
+            : explicitDayType;
+        const tone = detectTone(eventText);
+        const energy = detectEnergy(eventText);
+
+        let pool = [];
+
+        if (dayType === 'weekday') {
+            const base = ACTIVITIES_POOL.weekday;
+            if (tone === 'stressful') {
+                pool = pool.concat(base.stressful);
+            } else if (tone === 'low_energy' || energy === 'low') {
+                pool = pool.concat(base.low_energy);
+            } else if (tone === 'relaxed') {
+                pool = pool.concat(base.relaxed);
+            } else if (tone === 'social') {
+                pool = pool.concat(base.social);
+            } else {
+                pool = pool.concat(base.neutral);
+            }
+
+            /* добавляем немного “нейтральных” задач для разнообразия */
+            pool = pool.concat(base.neutral.slice(0, 2));
+        } else if (dayType === 'weekend') {
+            const base = ACTIVITIES_POOL.weekend;
+            if (tone === 'relaxed') {
+                pool = pool.concat(base.relaxed);
+            } else if (tone === 'social') {
+                pool = pool.concat(base.social);
+            } else if (tone === 'low_energy' || energy === 'low') {
+                pool = pool.concat(base.low_energy);
+            } else {
+                pool = pool.concat(base.neutral);
+            }
+            pool = pool.concat(base.neutral.slice(0, 1));
+        } else if (dayType === 'holiday') {
+            const base = ACTIVITIES_POOL.holiday;
+            if (tone === 'social') {
+                pool = pool.concat(base.social);
+            } else if (tone === 'relaxed') {
+                pool = pool.concat(base.relaxed);
+            } else {
+                pool = pool.concat(base.neutral);
+            }
+        }
+
+        if (pool.length === 0) {
+            pool = ACTIVITIES_POOL.fallback.slice();
+        } else {
+            pool = pool.concat(ACTIVITIES_POOL.fallback);
+        }
+
+        /* каждый клик -> новый random-подбор 1–3 задач */
+        const howMany = 1 + Math.floor(Math.random() * 3); // 1, 2 или 3
+        const picked = pickRandomMany(pool, howMany);
+
+        const results = picked.map(item => ({
+            id: Date.now().toString() + Math.random().toString(16).slice(2),
+            title: item.title,
+            description: item.description,
+            tag: dayType,
+            rating: null,
+            positive: null,
+            comment: ''
+        }));
+
+        return results;
+    }
+
+    /* ---------- RENDER: ACTIVITIES TAB ---------- */
+
+    function renderActivitiesTab() {
+        const key = todayKey();
+        const day = auraState.days[key];
+        const container = document.getElementById('activities-list');
+        const chip = document.getElementById('day-type-chip');
+        const noHint = document.getElementById('no-activities-hint');
+
+        container.innerHTML = '';
+
+        if (!day || !day.activities || day.activities.length === 0) {
+            chip.classList.add('hidden');
+            noHint.classList.remove('hidden');
+            return;
+        }
+
+        const labelMap = {
+            weekday: 'Weekday',
+            weekend: 'Weekend',
+            holiday: 'Holiday'
+        };
+        chip.textContent = labelMap[day.dayType] || day.dayType;
+        chip.classList.remove('hidden');
+        noHint.classList.add('hidden');
+
+        day.activities.forEach((act, index) => {
+            const card = document.createElement('div');
+            card.className =
+                'bg-white dark:bg-surface-cardDark rounded-[20px] p-5 shadow-soft border border-slate-50 dark:border-slate-800';
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full ${index === 0 ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-500' : 'bg-purple-50 dark:bg-purple-900/20 text-purple-500'} flex items-center justify-center">
+                            <i class="fa-solid ${index === 0 ? 'fa-mug-hot' : 'fa-person-walking'}"></i>
+                        </div>
+                        <h4 class="font-semibold text-sm md:text-base">${act.title}</h4>
+                    </div>
+                </div>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                    ${act.description}
+                </p>
+                <div class="flex gap-2">
+                    <span class="text-[11px] font-medium px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-500">${labelMap[act.tag] || 'Today'}</span>
+                    <span class="text-[11px] font-medium px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600">
+                        Small & doable
+                    </span>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    /* ---------- RENDER: REVIEW TAB ---------- */
+
+    function renderReviewTab() {
+        const key = todayKey();
+        const day = auraState.days[key];
+        const container = document.getElementById('review-list');
+        const saveBtn = document.getElementById('save-review-btn');
+
+        container.innerHTML = '';
+
+        if (!day || !day.activities || day.activities.length === 0) {
+            container.innerHTML =
+                '<p class="text-sm text-slate-400 text-center">No activities for today yet. Generate some on the <span class="font-semibold">Plan</span> tab.</p>';
+            saveBtn.disabled = true;
+            return;
+        }
+
+        saveBtn.disabled = false;
+
+        day.activities.forEach((act) => {
+            const card = document.createElement('div');
+            card.className =
+                'bg-white dark:bg-surface-cardDark rounded-[24px] p-5 shadow-card border border-slate-100 dark:border-slate-800';
+
+            const posActive = act.rating === 'up' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-emerald-100 bg-emerald-50/50 text-emerald-600';
+            const negActive = act.rating === 'down' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-100 bg-slate-50 text-slate-400';
+
+            card.innerHTML = `
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-500 text-sm">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                    </div>
+                    <h4 class="font-semibold text-sm">${act.title}</h4>
+                </div>
+
+                <div class="flex gap-3 mb-4">
+                    <button data-act-id="${act.id}" data-type="up"
+                            class="review-btn-up flex-1 py-3 rounded-xl border-2 ${posActive} flex flex-col items-center gap-1 transition-colors hover:bg-emerald-100">
+                        <i class="fa-solid fa-thumbs-up text-xl"></i>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Positive</span>
+                    </button>
+                    <button data-act-id="${act.id}" data-type="down"
+                            class="review-btn-down flex-1 py-3 rounded-xl border-2 ${negActive} flex flex-col items-center gap-1 transition-colors hover:bg-slate-100">
+                        <i class="fa-solid fa-thumbs-down text-xl"></i>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Negative</span>
+                    </button>
+                </div>
+
+                <div class="relative">
+                    <input type="text"
+                           data-act-id="${act.id}"
+                           value="${act.comment || ''}"
+                           placeholder="Add a quick note... (optional)"
+                           class="review-comment w-full bg-slate-50 dark:bg-slate-800 rounded-xl px-4 py-3 text-sm border-none outline-none focus:ring-2 focus:ring-brand-500/20 transition-shadow">
+                </div>
+            `;
+            container.appendChild(card);
+        });
+
+        container.querySelectorAll('.review-btn-up, .review-btn-down').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = e.currentTarget.getAttribute('data-act-id');
+                const type = e.currentTarget.getAttribute('data-type');
+                updateActivityRating(key, id, type);
+                renderReviewTab();
+                renderAnalytics();
+            });
+        });
+
+        container.querySelectorAll('.review-comment').forEach(input => {
+            input.addEventListener('blur', (e) => {
+                const id = e.target.getAttribute('data-act-id');
+                const comment = e.target.value || '';
+                updateActivityComment(key, id, comment);
+                renderAnalytics();
+            });
+        });
+    }
+
+    function updateActivityRating(dayKey, actId, ratingType) {
+        const day = auraState.days[dayKey];
+        if (!day) return;
+        const act = (day.activities || []).find(a => a.id === actId);
+        if (!act) return;
+        if (ratingType === 'up') {
+            act.rating = act.rating === 'up' ? null : 'up';
+        } else if (ratingType === 'down') {
+            act.rating = act.rating === 'down' ? null : 'down';
+        }
+        act.positive = act.rating === null ? null : (act.rating === 'up');
+        computeDaySummary(dayKey);
+        saveState();
+    }
+
+    function updateActivityComment(dayKey, actId, comment) {
+        const day = auraState.days[dayKey];
+        if (!day) return;
+        const act = (day.activities || []).find(a => a.id === actId);
+        if (!act) return;
+        act.comment = comment;
+        saveState();
+    }
+
+    /* ---------- ANALYTICS ---------- */
+
+    function computeDaySummary(dayKey) {
+        const day = auraState.days[dayKey];
+        if (!day || !day.activities || day.activities.length === 0) {
+            if (day) day.summary = null;
+            return;
+        }
+        let pos = 0, neg = 0;
+        day.activities.forEach(a => {
+            if (a.rating === 'up') pos++;
+            if (a.rating === 'down') neg++;
+        });
+        if (pos === 0 && neg === 0) {
+            day.summary = null;
+        } else if (pos > neg) {
+            day.summary = 'positive';
+        } else if (neg > pos) {
+            day.summary = 'negative';
+        } else {
+            day.summary = 'mixed';
+        }
+    }
+
+    function renderAnalytics() {
+        const dayKeys = Object.keys(auraState.days).sort();
+        const today = todayKey();
+        const todayDay = auraState.days[today];
+
+        dayKeys.forEach(k => computeDaySummary(k));
+
+        const summaryTextEl = document.getElementById('today-summary-text');
+        const summarySubEl = document.getElementById('today-summary-subtext');
+
+        if (!todayDay || !todayDay.activities || todayDay.activities.length === 0) {
+            summaryTextEl.textContent = 'No data yet';
+            summarySubEl.textContent = 'Generate and review activities to see your daily result.';
+        } else if (!todayDay.summary) {
+            summaryTextEl.textContent = 'Not rated yet';
+            summarySubEl.textContent = 'Rate your activities on the Review tab to see today’s result.';
+        } else if (todayDay.summary === 'positive') {
+            summaryTextEl.textContent = 'Today was mostly positive ✨';
+            const posCount = todayDay.activities.filter(a => a.rating === 'up').length;
+            const negCount = todayDay.activities.filter(a => a.rating === 'down').length;
+            summarySubEl.textContent = `${posCount} positive, ${negCount} negative activities.`;
+        } else if (todayDay.summary === 'negative') {
+            summaryTextEl.textContent = 'Today felt difficult 💭';
+            const posCount = todayDay.activities.filter(a => a.rating === 'up').length;
+            const negCount = todayDay.activities.filter(a => a.rating === 'down').length;
+            summarySubEl.textContent = `${negCount} negative vs ${posCount} positive activities.`;
+        } else {
+            summaryTextEl.textContent = 'Today was mixed';
+            const posCount = todayDay.activities.filter(a => a.rating === 'up').length;
+            const negCount = todayDay.activities.filter(a => a.rating === 'down').length;
+            summarySubEl.textContent = `${posCount} positive and ${negCount} negative activities.`;
+        }
+
+        let totalPositiveDays = 0;
+        let totalActivities = 0;
+
+        const bestDays = [];
+        const hardDays = [];
+
+        dayKeys.forEach(k => {
+            const d = auraState.days[k];
+            if (!d.activities || d.activities.length === 0) return;
+            const pos = d.activities.filter(a => a.rating === 'up').length;
+            const neg = d.activities.filter(a => a.rating === 'down').length;
+            const score = pos - neg;
+            totalActivities += d.activities.filter(a => a.rating !== null).length;
+            if (score > 0) totalPositiveDays++;
+            bestDays.push({ key: k, score });
+            hardDays.push({ key: k, score });
+        });
+
+        document.getElementById('total-positive-days').textContent = totalPositiveDays;
+        document.getElementById('total-activities-done').textContent = totalActivities;
+
+        bestDays.sort((a, b) => b.score - a.score);
+        hardDays.sort((a, b) => a.score - b.score);
+
+        const bestList = document.getElementById('best-days-list');
+        const hardList = document.getElementById('hard-days-list');
+        bestList.innerHTML = '';
+        hardList.innerHTML = '';
+
+        const bestSlice = bestDays.filter(d => d.score > 0).slice(0, 3);
+        const hardSlice = hardDays.filter(d => d.score < 0).slice(0, 3);
+
+        if (bestSlice.length === 0) {
+            bestList.innerHTML = '<li>No clearly positive days yet.</li>';
+        } else {
+            bestSlice.forEach(d => {
+                bestList.innerHTML += `<li>${formatShortDate(d.key)} — score +${d.score}</li>`;
+            });
+        }
+
+        if (hardSlice.length === 0) {
+            hardList.innerHTML = '<li>No clearly hard days yet.</li>';
+        } else {
+            hardSlice.forEach(d => {
+                hardSlice.forEach;
+            });
+            hardList.innerHTML = '';
+            hardSlice.forEach(d => {
+                hardList.innerHTML += `<li>${formatShortDate(d.key)} — score ${d.score}</li>`;
+            });
+        }
+
+        renderAnalyticsChart();
+    }
+
+    function renderAnalyticsChart() {
+        const rangeSelect = document.getElementById('analytics-range');
+        const daysBack = parseInt(rangeSelect.value || '7', 10);
+
+        const today = new Date();
+        const keys = [];
+        for (let i = daysBack - 1; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const key = d.toISOString().slice(0, 10);
+            keys.push(key);
+        }
+
+        const xLabels = keys.map(k => new Date(k + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' }));
+        const positiveCounts = [];
+        const negativeCounts = [];
+
+        keys.forEach(k => {
+            const day = auraState.days[k];
+            if (!day || !day.activities) {
+                positiveCounts.push(0);
+                negativeCounts.push(0);
+            } else {
+                const pos = day.activities.filter(a => a.rating === 'up').length;
+                const neg = day.activities.filter(a => a.rating === 'down').length;
+                positiveCounts.push(pos);
+                negativeCounts.push(neg);
+            }
+        });
+
+        const data = [
+            {
+                x: xLabels,
+                y: positiveCounts,
+                name: 'Positive',
+                type: 'bar',
+                marker: {
+                    color: '#22c55e',
+                    opacity: 0.9
+                }
+            },
+            {
+                x: xLabels,
+                y: negativeCounts,
+                name: 'Negative',
+                type: 'bar',
+                marker: {
+                    color: '#f97373',
+                    opacity: 0.8
+                }
+            }
+        ];
+
+        const layout = {
+            barmode: 'group',
+            margin: { t: 10, r: 10, b: 30, l: 30 },
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            xaxis: {
+                showgrid: false,
+                fixedrange: true,
+                tickfont: { color: '#94a3b8', size: 10 }
+            },
+            yaxis: {
+                showgrid: true,
+                gridcolor: '#f1f5f9',
+                fixedrange: true,
+                tickfont: { color: '#94a3b8', size: 10 },
+                dtick: 1
+            },
+            showlegend: true,
+            legend: {
+                orientation: 'h',
+                y: 1.1,
+                x: 0
+            },
+            dragmode: false
+        };
+
+        const config = {
+            displayModeBar: false,
+            responsive: true
+        };
+
+        Plotly.newPlot('mood-chart', data, layout, config);
+    }
+
+    /* ---------- PROFILE ---------- */
+
+    function renderProfile() {
+        const nameInput = document.getElementById('profile-name-input');
+        const emojiDisplay = document.getElementById('profile-emoji-display');
+        const headerMood = document.getElementById('header-mood');
+        const headerSubtitle = document.getElementById('header-subtitle');
+        const avatarEl = document.getElementById('profile-avatar');
+
+        nameInput.value = auraState.profile.name || '';
+        emojiDisplay.textContent = auraState.profile.emoji || '😎';
+        headerMood.textContent = auraState.profile.emoji || '😎';
+
+        headerSubtitle.textContent = auraState.profile.name
+            ? `${auraState.profile.name}'s Day`
+            : 'Daily Assistant';
+
+        const avatarMeta = DEFAULT_AVATARS.find(a => a.id === auraState.profile.avatarId) || DEFAULT_AVATARS[0];
+        avatarEl.textContent = avatarMeta.content || 'A';
+
+        const emojiSel = document.getElementById('emoji-selector');
+        emojiSel.innerHTML = '';
+        DEFAULT_EMOJIS.forEach(em => {
+            const btn = document.createElement('button');
+            const active = auraState.profile.emoji === em;
+            btn.className =
+                `w-12 h-12 rounded-2xl ${
+                    active
+                        ? 'bg-brand-50 border-2 border-brand-500 scale-110 shadow-sm'
+                        : 'bg-slate-50 dark:bg-slate-800 border-2 border-transparent opacity-80'
+                } text-2xl flex items-center justify-center transition-all hover:bg-slate-100`;
+            btn.textContent = em;
+            btn.addEventListener('click', () => {
+                auraState.profile.emoji = em;
+                saveState();
+                renderProfile();
+                renderActivitiesHeaderMood();
+            });
+            emojiSel.appendChild(btn);
+        });
+
+        const avatarSel = document.getElementById('avatar-selector');
+        avatarSel.innerHTML = '';
+        DEFAULT_AVATARS.forEach(av => {
+            const active = auraState.profile.avatarId === av.id;
+            const btn = document.createElement('button');
+            btn.className =
+                `flex items-center gap-2 px-3 py-2 rounded-2xl border text-sm ${
+                    active
+                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20 text-brand-700'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`;
+            btn.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-base">
+                    ${av.content}
+                </div>
+                <span>${av.label}</span>
+            `;
+            btn.addEventListener('click', () => {
+                auraState.profile.avatarId = av.id;
+                saveState();
+                renderProfile();
+            });
+            avatarSel.appendChild(btn);
+        });
+    }
+
+    function renderActivitiesHeaderMood() {
+        const headerMood = document.getElementById('header-mood');
+        headerMood.textContent = auraState.profile.emoji || '😎';
+    }
+
+    /* ---------- THEME ---------- */
+
+    function applyThemeFromState() {
+        const knob = document.getElementById('dark-mode-knob');
+        const html = document.documentElement;
+        const theme = auraState.theme;
+
+        let darkOn;
+        if (theme === 'dark') {
+            html.classList.add('dark');
+            darkOn = true;
+        } else if (theme === 'light') {
+            html.classList.remove('dark');
+            darkOn = false;
+        } else {
+            const prefersDark = window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (prefersDark) {
+                html.classList.add('dark');
+                darkOn = true;
+            } else {
+                html.classList.remove('dark');
+                darkOn = false;
+            }
+        }
+
+        if (darkOn) {
+            knob.style.transform = 'translateX(16px)';
+        } else {
+            knob.style.transform = 'translateX(0px)';
+        }
+    }
+
+    /* ---------- NAVIGATION ---------- */
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(tab => {
+            tab.classList.remove('active');
+        });
+
+        const selected = document.getElementById('tab-' + tabId);
+        if (selected) selected.classList.add('active');
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            const iconBg = btn.querySelector('.nav-icon-bg');
+            const text = btn.querySelector('span');
+
+            if (btn.dataset.target === tabId) {
+                btn.classList.add('text-brand-600');
+                btn.classList.remove('text-slate-400');
+                iconBg.classList.add('bg-brand-100', 'dark:bg-brand-900/40');
+                iconBg.classList.remove('bg-transparent');
+                text.classList.add('font-semibold');
+                text.classList.remove('font-medium');
+            } else {
+                btn.classList.remove('text-brand-600');
+                btn.classList.add('text-slate-400');
+                iconBg.classList.remove('bg-brand-100', 'dark:bg-brand-900/40');
+                iconBg.classList.add('bg-transparent');
+                text.classList.remove('font-semibold');
+                text.classList.add('font-medium');
+            }
+        });
+
+        if (tabId === 'analytics') {
+            setTimeout(() => {
+                renderAnalytics();
+            }, 50);
+        }
+    }
+
+    function initCharts() {
+        renderAnalyticsChart();
+    }
+
+    /* ---------- INIT ---------- */
+
+    window.addEventListener('load', () => {
+        loadState();
+        applyThemeFromState();
+
+        const todayLabel = document.getElementById('today-label');
+        const todayDate = new Date();
+        const isWeekend = todayDate.getDay() === 0 || todayDate.getDay() === 6;
+        const label = isWeekend ? 'Weekend' : 'Weekday';
+        todayLabel.textContent =
+            todayDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) +
+            ' • ' + label;
+
+        const today = todayKey();
+        if (!auraState.days[today]) {
+            auraState.days[today] = {
+                date: today,
+                eventText: '',
+                dayType: isWeekend ? 'weekend' : 'weekday',
+                activities: [],
+                summary: null
+            };
+        }
+        const day = auraState.days[today];
+        const eventInput = document.getElementById('event-input');
+        eventInput.value = day.eventText || '';
+
+        renderActivitiesTab();
+        renderReviewTab();
+        renderAnalytics();
+        renderProfile();
+        renderActivitiesHeaderMood();
+
+        const generateBtn = document.getElementById('generate-btn');
+        const dayTypeSelect = document.getElementById('day-type-select');
+
+        generateBtn.addEventListener('click', () => {
+            const text = eventInput.value.trim();
+            if (!text) {
+                eventInput.focus();
+                generateBtn.classList.add('animate-pulse');
+                setTimeout(() => generateBtn.classList.remove('animate-pulse'), 600);
+                return;
+            }
+            const explicitType = dayTypeSelect.value || 'auto';
+            const dayType = explicitType === 'auto'
+                ? detectDayTypeFromText(text)
+                : explicitType;
+
+            /* каждый клик -> новый набор activities, зависящий от текста и dayType,
+               но с рандомом из большого пула */
+            const activities = generateActivitiesFor(text, dayType);
+
+            auraState.days[today] = {
+                date: today,
+                eventText: text,
+                dayType,
+                activities,
+                summary: null
+            };
+            saveState();
+            renderActivitiesTab();
+            renderReviewTab();
+            renderAnalytics();
+        });
+
+        const saveReviewBtn = document.getElementById('save-review-btn');
+        const reviewStatus = document.getElementById('review-status');
+        saveReviewBtn.addEventListener('click', () => {
+            const day = auraState.days[today];
+            if (!day || !day.activities || day.activities.length === 0) return;
+            computeDaySummary(today);
+            saveState();
+            renderAnalytics();
+            reviewStatus.textContent = 'Review saved for today.';
+            setTimeout(() => { reviewStatus.textContent = ''; }, 2000);
+        });
+
+        const nameInput = document.getElementById('profile-name-input');
+        nameInput.addEventListener('blur', () => {
+            auraState.profile.name = nameInput.value.trim();
+            saveState();
+            renderProfile();
+        });
+
+        document.getElementById('profile-edit-emoji').addEventListener('click', () => {
+            switchTab('profile');
+            const el = document.getElementById('emoji-selector');
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+
+        const darkRow = document.getElementById('dark-mode-row');
+        darkRow.addEventListener('click', () => {
+            const html = document.documentElement;
+            const currentlyDark = html.classList.contains('dark');
+            if (currentlyDark) {
+                auraState.theme = 'light';
+            } else {
+                auraState.theme = 'dark';
+            }
+            saveState();
+            applyThemeFromState();
+        });
+
+        document.getElementById('analytics-range').addEventListener('change', () => {
+            renderAnalyticsChart();
+        });
+
+        setTimeout(initCharts, 100);
+    });
+</script>
+
+<script>
+    /* Блокируем внешние переходы (для песочницы) */
+    (function() {
+      function blockEvent(e) {
+        if (!e) return false;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return false;
+      }
+
+      document.addEventListener('click', function(e) {
+        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a) return;
+        return blockEvent(e);
+      }, true);
+
+      try { window.open = function() { return null }; } catch (_) {}
+      try {
+        var noop = function(){};
+        history.pushState = noop;
+        history.replaceState = noop;
+      } catch (_) {}
+      try {
+        if (window.location) {
+          window.location.assign = function(){};
+          window.location.replace = function(){};
+        }
+      } catch (_) {}
+    })();
+</script>
+
+<script>
+    /* Resize для графиков */
+    (function() {
+      function _uxpResizeCharts() {
+        if (window.Plotly) {
+          document.querySelectorAll('.plot-container.plotly').forEach(function(pc) {
+            var gd = pc.parentElement;
+            if (!gd) return;
+            var rect = gd.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            try { window.Plotly.relayout(gd, { width: Math.round(rect.width), height: Math.round(rect.height) }); } catch(e) {}
+          });
+        }
+        if (window.ApexCharts && window.Apex && window.Apex._chartInstances) {
+          window.Apex._chartInstances.forEach(function(inst) {
+            try { (inst.chart || inst).updateOptions({}, false, false); } catch(e) {}
+          });
+        }
+        if (window.Chart) {
+          try { Object.values(window.Chart.instances || {}).forEach(function(c) { c.resize(); }); } catch(e) {}
+        }
+      }
+
+      window.addEventListener('load', function() {
+        setTimeout(function() { _uxpResizeCharts(); setTimeout(_uxpResizeCharts, 500); }, 300);
+        try {
+          var _lastW = 0, _lastH = 0, _timer = 0;
+          new ResizeObserver(function() {
+            var w = document.documentElement.clientWidth;
+            var h = document.documentElement.clientHeight;
+            if (w === _lastW && h === _lastH) return;
+            _lastW = w; _lastH = h;
+            clearTimeout(_timer);
+            _timer = setTimeout(_uxpResizeCharts, 150);
+          }).observe(document.documentElement);
+        } catch(e) {}
+      });
+    })();
+</script>
+
+</body>
+</html>
